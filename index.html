@@ -276,9 +276,15 @@ const roomItems=r=>r.units.flatMap((u,ui)=>u.items.map((it,i)=>({id:r.id+"-"+ui+
 const ALL=ROOMS.flatMap(roomItems),BYID=Object.fromEntries(ALL.map(x=>[x.id,x]));
 const stars=p=>p>=90?"★★★":p>=70?"★★☆":"★☆☆";
 const ink=r=>r.dark?" dark-ink":"";
-let voices=[];function loadV(){try{voices=speechSynthesis.getVoices().filter(v=>/^it/i.test(v.lang))}catch(e){}}
-if("speechSynthesis" in window){loadV();speechSynthesis.onvoiceschanged=loadV}
-function speak(t,slow){if(!("speechSynthesis" in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t.replace(/\s\/\s/g,", "));u.lang="it-IT";if(voices[0])u.voice=voices[0];u.rate=slow?.55:.9;speechSynthesis.speak(u)}catch(e){}}
+let voices=[],utt=null,unlocked=false;
+function loadV(){try{const v=speechSynthesis.getVoices().filter(v=>/^it/i.test(v.lang));voices=v.filter(x=>/it[-_]IT/i.test(x.lang)).concat(v.filter(x=>!/it[-_]IT/i.test(x.lang)))}catch(e){}}
+if("speechSynthesis" in window){loadV();try{speechSynthesis.addEventListener("voiceschanged",loadV)}catch(e){speechSynthesis.onvoiceschanged=loadV}}
+/* iPhone: Sprachausgabe beim ersten Antippen freischalten */
+function unlock(){if(unlocked||!("speechSynthesis" in window))return;unlocked=true;try{const u=new SpeechSynthesisUtterance(" ");u.volume=0;u.lang="it-IT";speechSynthesis.speak(u)}catch(e){}}
+["pointerdown","touchend","keydown"].forEach(e=>addEventListener(e,unlock,{capture:true,passive:true}));
+function say(t,slow){try{if(!voices.length)loadV();utt=new SpeechSynthesisUtterance(t.replace(/\s\/\s/g,", "));utt.lang="it-IT";if(voices[0])utt.voice=voices[0];utt.rate=slow?.55:.9;utt.volume=1;speechSynthesis.resume();speechSynthesis.speak(utt)}catch(e){}}
+/* Abbrechen und sofort neu sprechen verschluckt auf dem iPhone den Ton: deshalb kurze Pause nach dem Abbrechen */
+function speak(t,slow){if(!("speechSynthesis" in window))return;try{if(speechSynthesis.speaking||speechSynthesis.pending){speechSynthesis.cancel();setTimeout(()=>say(t,slow),120)}else say(t,slow)}catch(e){}}
 const noVoice=()=>!("speechSynthesis" in window)?"Dieses Gerät kann hier nichts vorlesen. Die Übungen funktionieren trotzdem.":"";
 
 /* ---------- Übersicht ---------- */
@@ -302,6 +308,7 @@ function home(){const c=counts(),n=nextUp(),min=Math.round(S.mins[today()]||0);
  <h2 class="sect">Training</h2><div class="doors">
  <button class="door" id="dK" style="--c:#1b2350"><span class="ico">🗂️</span><h3>Karteikasten</h3><span class="de">Vokabeln in fünf Fächern wiederholen</span><span class="de" style="margin-top:auto">${c.learned} Karten, ${c.due} fällig</span></button>
  <button class="door" id="dV" style="--c:var(--glicine)"><span class="ico">🔤</span><h3>Verbi</h3><span class="de">Verben konjugieren</span><span class="dots">${VUNITS.map((u,i)=>`<i class="dot${"verbi:"+i in S.units?" on":""}"></i>`).join("")}</span></button></div>
+ <div class="how" style="padding:14px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><button class="btn" id="tt" style="--c:var(--mare)">🔊 Ton testen</button><span id="tm" style="flex:1 1 200px;color:var(--soft);font-size:15px">Du solltest „Ciao, benvenuta!“ hören.</span></div>
  <details class="how"><summary>So lernst du hier nachhaltig</summary><ul>
  <li><b>Abrufen statt wiederlesen:</b> Nach vier neuen Karten wirst du sofort gefragt. Sich erinnern festigt stärker als noch einmal ansehen.</li>
  <li><b>Verteilt wiederholen:</b> Der Karteikasten fragt jede Karte in wachsenden Abständen ab, kurz bevor du sie vergisst. Fang jeden Tag mit ihm an.</li>
@@ -310,7 +317,7 @@ function home(){const c=counts(),n=nextUp(),min=Math.round(S.mins[today()]||0);
  <li><b>Bild, Ton und Stimme:</b> Jede Karte hat ein Bild und Aussprache. Sprich alles laut nach.</li>
  <li><b>Kurz und täglich:</b> Eine neue Einheit am Tag reicht. 15 Minuten täglich bringen mehr als zwei Stunden am Wochenende.</li></ul></details>`;
  V.querySelectorAll("[data-room]").forEach(b=>b.onclick=()=>go("room",+b.dataset.room));
- $("#dK").onclick=()=>go("kasten");$("#dV").onclick=()=>go("verbi");
+ $("#tt").onclick=()=>{speak("Ciao, benvenuta!");$("#tm").textContent=!("speechSynthesis" in window)?"Dieses Gerät bietet hier keine Sprachausgabe an.":(voices.length?"":"Keine italienische Stimme gefunden. ")+"Nichts gehört? Stummschalter am iPhone aus, Lautstärke hoch, dann noch einmal tippen."};$("#dK").onclick=()=>go("kasten");$("#dV").onclick=()=>go("verbi");
  if($("#oK"))$("#oK").onclick=startKasten;if($("#oN"))$("#oN").onclick=()=>startUnit(n.r,n.i)}
 const unitRow=(id,n,t,d,c)=>`<button class="unit" data-u="${id}" style="--c:var(${c})"><span class="n">${n}</span><span class="t"><b>${esc(t)}</b><span>${esc(d)}</span></span><span class="st">${id in S.units?stars(S.units[id]):""}</span></button>`;
 function room(ri){const r=ROOMS[ri];
