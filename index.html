@@ -284,8 +284,13 @@ function unlock(){if(unlocked||!("speechSynthesis" in window))return;unlocked=tr
 ["pointerdown","touchend","keydown"].forEach(e=>addEventListener(e,unlock,{capture:true,passive:true}));
 function say(t,slow){try{if(!voices.length)loadV();utt=new SpeechSynthesisUtterance(t.replace(/\s\/\s/g,", "));utt.lang="it-IT";if(voices[0])utt.voice=voices[0];utt.rate=slow?.55:.9;utt.volume=1;speechSynthesis.resume();speechSynthesis.speak(utt)}catch(e){}}
 /* Abbrechen und sofort neu sprechen verschluckt auf dem iPhone den Ton: deshalb kurze Pause nach dem Abbrechen */
-function speak(t,slow){if(!("speechSynthesis" in window))return;try{if(speechSynthesis.speaking||speechSynthesis.pending){speechSynthesis.cancel();setTimeout(()=>say(t,slow),120)}else say(t,slow)}catch(e){}}
-const noVoice=()=>!("speechSynthesis" in window)?"Dieses Gerät kann hier nichts vorlesen. Die Übungen funktionieren trotzdem.":"";
+const player=new Audio();player.preload="auto";let aOn=false;
+function aUnlock(){if(aOn)return;aOn=true;try{player.src="data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYwLjE2LjEwMAAAAAAAAAAAAAAA//NwwAAAAAAAAAAAAEluZm8AAAAPAAAABwAAA5EAUFBQUFBQUFBQUFBQUFBtbW1tbW1tbW1tbW1tbYqKioqKioqKioqKioqKqKioqKioqKioqKioqKioxcXFxcXFxcXFxcXFxcXi4uLi4uLi4uLi4uLi4v//////////////////AAAAAExhdmM2MC4zMQAAAAAAAAAAAAAAACQDKgAAAAAAAAORy3JmoQAAAAAAAAAAAAAAAAD/80DEAAAAA0gAAAAATEFNRTMuMTAwVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQsRbAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQMSkAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NCxKMAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NAxKQAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVMQU1FMy4xMDBVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/80LEowAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/80DEpAAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVQ==";const p=player.play();if(p&&p.catch)p.catch(()=>{aOn=false})}catch(e){aOn=false}}
+["pointerdown","touchend","keydown"].forEach(e=>addEventListener(e,aUnlock,{capture:true,passive:true}));
+/* Aussprache kommt aus festen Tondateien (audio1.js, audio2.js); die Gerätestimme ist nur Ersatz */
+function speak(t,slow){const d=window.AUD&&window.AUD[t.replace(/\s\/\s/g,", ")];if(d){try{if("speechSynthesis" in window)speechSynthesis.cancel()}catch(e){}try{player.pause();player.src=d;player.defaultPlaybackRate=player.playbackRate=slow?.68:1;const p=player.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}return}
+ if(!("speechSynthesis" in window))return;try{if(speechSynthesis.speaking||speechSynthesis.pending){speechSynthesis.cancel();setTimeout(()=>say(t,slow),120)}else say(t,slow)}catch(e){}}
+const noVoice=()=>!window.AUD&&!("speechSynthesis" in window)?"Dieses Gerät kann hier nichts vorlesen. Die Übungen funktionieren trotzdem.":"";
 
 /* ---------- Übersicht ---------- */
 let view="home",viewArg=null;
@@ -317,7 +322,7 @@ function home(){const c=counts(),n=nextUp(),min=Math.round(S.mins[today()]||0);
  <li><b>Bild, Ton und Stimme:</b> Jede Karte hat ein Bild und Aussprache. Sprich alles laut nach.</li>
  <li><b>Kurz und täglich:</b> Eine neue Einheit am Tag reicht. 15 Minuten täglich bringen mehr als zwei Stunden am Wochenende.</li></ul></details>`;
  V.querySelectorAll("[data-room]").forEach(b=>b.onclick=()=>go("room",+b.dataset.room));
- $("#tt").onclick=()=>{speak("Ciao, benvenuta!");$("#tm").textContent=!("speechSynthesis" in window)?"Dieses Gerät bietet hier keine Sprachausgabe an.":(voices.length?"":"Keine italienische Stimme gefunden. ")+"Nichts gehört? Stummschalter am iPhone aus, Lautstärke hoch, dann noch einmal tippen."};$("#dK").onclick=()=>go("kasten");$("#dV").onclick=()=>go("verbi");
+ $("#tt").onclick=()=>{speak("Ciao, benvenuta!");$("#tm").textContent=window.AUD?"Nichts gehört? Lautstärke am iPhone hochdrehen und noch einmal tippen.":"Die Tondateien sind noch nicht geladen. Warte kurz bei guter Verbindung und tippe noch einmal."};$("#dK").onclick=()=>go("kasten");$("#dV").onclick=()=>go("verbi");
  if($("#oK"))$("#oK").onclick=startKasten;if($("#oN"))$("#oN").onclick=()=>startUnit(n.r,n.i)}
 const unitRow=(id,n,t,d,c)=>`<button class="unit" data-u="${id}" style="--c:var(${c})"><span class="n">${n}</span><span class="t"><b>${esc(t)}</b><span>${esc(d)}</span></span><span class="st">${id in S.units?stars(S.units[id]):""}</span></button>`;
 function room(ri){const r=ROOMS[ri];
@@ -439,5 +444,7 @@ function finish(){clearInterval(tick);const pct=R.graded?Math.round(100*R.ok/R.g
  $("#eb").onclick=R.back;$("#eh").onclick=()=>go("home")}
 go("home");
 </script>
+<script defer src="audio1.js"></script>
+<script defer src="audio2.js"></script>
 </body>
 </html>
